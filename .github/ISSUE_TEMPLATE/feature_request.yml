@@ -1,0 +1,60 @@
+name: Feature request
+description: Suggest an improvement to Traders, prices or the shop.
+title: '[Feature]: '
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome. Two rules hold everywhere in this module: **the Gamemaster's client settles
+        every trade**, and **buying an item and selling it straight back always loses money**.
+        Suggestions that keep to those are the easiest to say yes to.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What's the problem?
+      description: What are you trying to do that the module makes hard or impossible today?
+      placeholder: I'd like a Trader to restock by itself every week, and I have to do it by hand.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to happen?
+      description: Describe the feature or change.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of the module?
+      options:
+        - Buying, selling or barter
+        - Prices
+        - Attitude or haggling
+        - Trader Manager and stock
+        - Magic items and spell scrolls
+        - The shop window
+        - Module settings (GM options)
+        - Compatibility with another module or content pack
+        - Something else
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you've considered
+      description: Any workarounds you're using now, or other ways this could be solved.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Confirmations
+      options:
+        - label: I searched the existing issues and this hasn't already been suggested.
+          required: true
