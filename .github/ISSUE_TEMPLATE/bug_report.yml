@@ -1,0 +1,131 @@
+name: Bug report
+description: A Trader, price, trade or shop window doesn't work as expected.
+title: '[Bug]: '
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Please check these first:
+
+        - A Gamemaster has to be connected. Their client works out prices and settles every trade.
+        - Prices depend on the character's Charisma and the Trader's attitude. Hover a price to see where it comes from.
+        - Some stock only shows once the Trader likes the character enough.
+        - A Trader can run out of gold, and may not buy every kind of item.
+        - Paying from the party fund needs the player to own the Group.
+
+        Then try again with **only** this module and the D&D 5e system enabled, plus any content
+        module needed to see the problem. That shows whether another module is involved.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem, and what you expected to happen instead.
+      placeholder: |
+        My player sold a Longsword and the gold never arrived, but the sword was gone.
+        I expected the gold to be added to their character.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What to do to see the problem. Say what the Gamemaster did and what the player did, and give the prices you saw.
+      placeholder: |
+        1. As the Gamemaster, push a Trader to chat
+        2. As a player, open the shop and pick a Longsword to sell
+        3. Confirm the trade
+        4. The sword is gone, but the character's gold hasn't changed
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: What is it about?
+      description: Pick the closest match.
+      options:
+        - Buying or selling
+        - Barter
+        - Prices
+        - Attitude or haggling
+        - Paying from the party fund
+        - Trader Manager and stock
+        - Magic items and spell scrolls
+        - Export or import
+        - The shop window
+        - Module settings (GM options)
+        - Something else / not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: who
+    attributes:
+      label: Who sees the problem?
+      options:
+        - The Gamemaster
+        - A player
+        - Both
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: item
+    attributes:
+      label: Which item, and where is it from?
+      description: 'If it involves an item: its name, and the book, module or compendium it came from.'
+      placeholder: Flame Tongue, from the Dungeon Master's Guide module
+
+  - type: input
+    id: foundry-version
+    attributes:
+      label: Foundry VTT version
+      description: Shown in Game Settings → Support & Issues, e.g. 14.371.
+      placeholder: '14.371'
+    validations:
+      required: true
+
+  - type: input
+    id: system-version
+    attributes:
+      label: D&D 5e system version
+      description: Shown in Game Settings → Support & Issues, e.g. 6.1.2.
+      placeholder: 6.1.2
+    validations:
+      required: true
+
+  - type: input
+    id: module-version
+    attributes:
+      label: Simple D&D Magic Shop version
+      description: Shown in the Manage Modules list next to the module name.
+      placeholder: 1.0.0
+    validations:
+      required: true
+
+  - type: textarea
+    id: console
+    attributes:
+      label: Console errors
+      description: Press F12 to open the developer tools, switch to the Console tab, reproduce the problem, then paste any red error text here. This is automatically formatted as code, so no backticks needed.
+      render: text
+
+  - type: textarea
+    id: modules
+    attributes:
+      label: Other modules in use
+      description: Which other modules are active? Include content modules, and any that change items, currency or character sheets.
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmations
+      options:
+        - label: I reproduced this with only this module and the D&D 5e system enabled (plus any content module needed to see it).
+        - label: I searched the existing issues and this hasn't been reported yet.
+          required: true
