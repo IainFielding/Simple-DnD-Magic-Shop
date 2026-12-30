@@ -11,7 +11,8 @@ import {
 } from "../data/pricing.mjs";
 import { getTrader } from "../data/registry.mjs";
 import {
-  acceptsItem, availableQty, effectiveValueCp, isFixedValue, lineVisible, sourceUuid, stockKey
+  acceptsItem, availableQty, effectiveValueCp, isFixedValue, lineVisible, overrideCaps, saleValueCp, sourceUuid,
+  stockKey
 } from "../data/stock.mjs";
 import {
   getAttitude, haggleRecordFor, ledgerOf, purse, stockEntries, stockLimit, traderData
@@ -404,9 +405,11 @@ function sellableInventory(trader, actor, multipliers, fixedValue) {
   const filter = traderData(trader).buyFilter;
   const out = [];
   // A full Trader still buys what it already stocks — that merges into the line — but nothing new.
+  // Lines standing empty until a restock take no room, exactly as settlement counts them.
   const shelf = stockEntries(trader);
+  const caps = overrideCaps(shelf);
   const stocked = new Set(shelf.map(e => stockKey(e.item)));
-  const full = shelf.length >= stockLimit(trader);
+  const full = shelf.filter(e => availableQty(e.item, e.line) > 0).length >= stockLimit(trader);
 
   for ( const item of actor.items ) {
     // Containers are skipped outright: selling a backpack whose contents are tracked inside it
@@ -414,7 +417,7 @@ function sellableInventory(trader, actor, multipliers, fixedValue) {
     // a player in a shop window.
     if ( item.type === "container" ) continue;
 
-    const valueCp = effectiveValueCp(item, null);
+    const valueCp = saleValueCp(item, caps);
     const { accepted, reason } = acceptsItem(item, filter, null);
     // Something with no value at all is not "refused", it is simply not merchandise; listing it
     // as a rejected tile would fill the panel with spell scrolls and class features.

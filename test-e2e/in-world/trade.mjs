@@ -158,13 +158,17 @@ export async function buySuite() {
     report.equal("an unlimited line does not deplete",
       stockOf(trader, "Ration").system.quantity, 1);
 
-    // Buying the last of a line removes the row rather than leaving a zero.
+    // The last of a line leaves an empty row for a restock to refill, which no player is shown.
     const last = stockOf(trader, "Blade");
     await mod.transaction.settle({
       trader, actor: buyer,
       intent: { mode: "trade", buy: [{ id: last.id, qty: 1 }], sell: [], goldCp: 0 }
     });
-    report.check("buying the last one removes the line", !stockOf(trader, "Blade"));
+    report.equal("buying the last one leaves an empty line", stockOf(trader, "Blade")?.system.quantity, 0);
+    report.check("which is off the player's shelf",
+      !mod.context.buildShopContext(trader, buyer).stock.some(l => l.id === last.id));
+    await mod.trader.restockTrader(trader);
+    report.check("and a restock brings it back", stockOf(trader, "Blade")?.system.quantity > 0);
   } catch ( err ) {
     report.fail("buySuite threw", err);
   } finally {

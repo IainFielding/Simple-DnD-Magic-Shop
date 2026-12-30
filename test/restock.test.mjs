@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { MODULE_ID } from "../scripts/config.mjs";
 import { DAY_SECONDS } from "../scripts/data/attitude.mjs";
 import {
-  daysUntilRestock, defaultRestock, dueForRestock, restockPlan, sanitizeRestock
+  daysUntilRestock, defaultRestock, dueForRestock, restockClock, restockPlan, sanitizeRestock
 } from "../scripts/data/restock.mjs";
 
 const days = n => n * DAY_SECONDS;
@@ -134,5 +135,26 @@ describe("restockPlan", () => {
   it("survives an empty or missing shelf", () => {
     expect(restockPlan([], 0).updates).toEqual([]);
     expect(restockPlan(undefined, 0).updates).toEqual([]);
+  });
+});
+
+describe("restockClock", () => {
+  it("starts now when a Trader is switched to a timer, so it is not due the next morning", () => {
+    const lastAt = restockClock({ mode: "manual", lastAt: 0 }, "time", days(300));
+    expect(lastAt).toBe(days(300));
+    expect(dueForRestock({ mode: "time", days: 7, lastAt }, days(301))).toBe(false);
+    expect(dueForRestock({ mode: "time", days: 7, lastAt }, days(307))).toBe(true);
+  });
+
+  it("leaves a timer that is already running alone", () => {
+    expect(restockClock({ mode: "time", lastAt: days(5) }, "time", days(9))).toBe(days(5));
+    expect(restockClock({ mode: "time", lastAt: days(5) }, "manual", days(9))).toBe(days(5));
+  });
+});
+
+describe("a sold-in one-off", () => {
+  it("is never conjured back once it has gone", () => {
+    const relic = { id: "a", line: { baseQty: 1 }, item: { system: { quantity: 0 }, flags: { [MODULE_ID]: { boughtIn: true } } } };
+    expect(restockPlan([relic], 0).updates).toEqual([]);
   });
 });

@@ -60,10 +60,12 @@ Hooks.once("init", () => {
   // The stock limit's backstop. Every route the module owns checks the limit itself and says what
   // did not fit; this catches the one it does not own — an item dropped straight onto a Trader's
   // actor sheet. A batch creation is checked against the count before it, which is why the module's
-  // own routes cannot rely on this alone. Restores during a rolled-back trade pass through.
+  // own routes cannot rely on this alone. Settlement's own writes pass through: a sale has already
+  // been checked by `planTrade`, which counts lines standing empty as room, and a rollback must put
+  // back whatever was there.
   Hooks.on("preCreateItem", (item, _data, options) => {
     const actor = item.parent;
-    if ( !isTrader(actor) || !isStockItem(item) || options?.[MODULE_ID]?.restoring ) return;
+    if ( !isTrader(actor) || !isStockItem(item) || options?.[MODULE_ID]?.settling ) return;
     const max = stockLimit(actor);
     if ( stockEntries(actor).length < max ) return;
     ui.notifications.warn(t("manager.stock.full", { count: 1, max }));

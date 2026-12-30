@@ -18,7 +18,7 @@ import {
 import { droppedFolderItems, sortDropped } from "../data/folder-drop.mjs";
 import {
   addMadeStock, addStockItems, applyArchetype, clearLedger, gainSettings, getAttitude, ledgerOf, purse,
-  restockTrader, setAttitude, spendFor, stockEntries, stockFromRecipe, stockLimit, stockLine, stockPool,
+  restockTrader, setAttitude, setRestockMode, spendFor, stockEntries, stockFromRecipe, stockLimit, stockLine, stockPool,
   traderData
 } from "../data/trader.mjs";
 import {
@@ -371,6 +371,8 @@ export class TraderManagerApp extends ShopShellBase {
       attitudes: characters.map(character => {
         const value = getAttitude(actor, character);
         const spend = spendFor(actor, character);
+        const cha = character.system?.abilities?.cha;
+        const mod = cha?.mod ?? 0;
         return {
           id: character.id,
           name: character.name,
@@ -379,12 +381,11 @@ export class TraderManagerApp extends ShopShellBase {
           tier: attitudeTier(value).label,
           // "Met" means there is a stored opinion; everyone else is sitting on the default.
           met: data.attitude[character.id] !== undefined,
-          chaMod: character.system?.abilities?.cha?.mod ?? 0,
+          chaScore: cha?.value ?? 10,
+          chaMod: mod >= 0 ? `+${mod}` : `−${-mod}`,
           spent: formatCp(spend.lifetimeCp),
           multipliers: (() => {
-            const m = priceMultipliers({
-              chaMod: character.system?.abilities?.cha?.mod ?? 0, attitude: value
-            });
+            const m = priceMultipliers({ chaMod: mod, attitude: value });
             return { buy: m.buy.toFixed(2), sell: m.sell.toFixed(2) };
           })()
         };
@@ -1177,7 +1178,7 @@ export class TraderManagerApp extends ShopShellBase {
         await trader.setFlag(MODULE_ID, field, input.checked);
         break;
       case "restockMode":
-        await trader.setFlag(MODULE_ID, "restock.mode", input.value);
+        await setRestockMode(trader, input.value);
         break;
       case "restockDays":
         await trader.setFlag(MODULE_ID, "restock.days", Number(input.value));

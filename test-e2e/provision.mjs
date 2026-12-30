@@ -18,7 +18,14 @@ import { ensureWorld, resetWorldData, worldInitialised } from "./lib/worlds.mjs"
 const argv = process.argv.slice(2);
 const reset = argv.includes("--reset");
 const force = argv.includes("--force");
-const targets = argv.filter(a => !a.startsWith("--"));
+// `--world=` as well as a bare name, because run.mjs takes it that way — and because ignoring it here
+// would mean provisioning every world, not the one asked for.
+const targets = argv.filter(a => !a.startsWith("--") || a.startsWith("--world=")).map(a => a.replace("--world=", ""));
+const unknown = argv.filter(a => a.startsWith("--") && !["--reset", "--force"].includes(a) && !a.startsWith("--world="));
+if ( unknown.length ) {
+  console.error(`Unknown option ${unknown.join(", ")}`);
+  process.exit(1);
+}
 const worlds = targets.length ? targets : Object.keys(WORLDS);
 
 for ( const id of worlds ) {

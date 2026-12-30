@@ -3,7 +3,7 @@ import {
 } from "../config.mjs";
 import { clampAttitude, emptySpend, recordSpend, sanitizeSpend, adjustAttitude } from "./attitude.mjs";
 import { lockHaggle, sanitizeHaggleRecord } from "./haggle.mjs";
-import { defaultRestock, dueForRestock, restockPlan, sanitizeRestock } from "./restock.mjs";
+import { defaultRestock, dueForRestock, restockClock, restockPlan, sanitizeRestock } from "./restock.mjs";
 import {
   defaultBuyFilter, defaultLine, sanitizeBuyFilter, sanitizeLine, stockKey, stockRoom, transferData
 } from "./stock.mjs";
@@ -213,7 +213,8 @@ export async function nudgeAttitude(actor, character, delta, options = {}) {
  * @param {object} actor
  * @param {object|string} character
  * @param {number} spentCp
- * @returns {Promise<{points: number, from: number, to: number}>}
+ * @returns {Promise<{points: number, from: number, to: number}>}  `points` is what the attitude
+ *   actually moved by: none for a Trader already at 100, or when a listener refused the change.
  */
 export async function bookSpend(actor, character, spentCp) {
   const id = characterId(character);
@@ -232,7 +233,19 @@ export async function bookSpend(actor, character, spentCp) {
     return { points: 0, from: held, to: held };
   }
   const result = await nudgeAttitude(actor, character, points, { reason: "spend" });
-  return { points, from: result.from, to: result.to };
+  return { points: result.to - result.from, from: result.from, to: result.to };
+}
+
+/**
+ * Set how a Trader restocks, starting its clock when that turns the timer on.
+ * @param {object} actor
+ * @param {"manual"|"time"|"none"} mode
+ * @returns {Promise<void>}
+ */
+export async function setRestockMode(actor, mode) {
+  const lastAt = restockClock(traderData(actor).restock, mode, game.time.worldTime);
+  const base = `flags.${MODULE_ID}.restock`;
+  await actor.update({ [`${base}.mode`]: mode, [`${base}.lastAt`]: lastAt });
 }
 
 /** A character's spend record at this Trader, guarded. */
@@ -575,7 +588,7 @@ async function addStockData(actor, sources, { qty = 1, line = {} } = {}) {
  *
  * That was not merely untidy. A receipt links the item's compendium entry rather than the copy
  * that was traded, precisely because the traded copy may not survive the trade — buying the last
- * of a line deletes it. With no origin recorded there was nothing durable left to link, and the
+ * of a line can delete it. With no origin recorded there was nothing durable left to link, and the
  * receipt for the most interesting purchase in the world silently rendered as plain text.
  *
  * It is also what makes the duplicate check in {@link addStockItems} reliable rather than
@@ -686,7 +699,8 @@ export function newTraderData({ name, img, greeting = "", startingAttitude, fold
         haggle: {},
         attitudeGain: null,
         buyFilter: defaultBuyFilter(),
-        restock: defaultRestock(),
+        // Its clock starts now, not at the dawn of the world: see `restock.mjs#restockClock`.
+        restock: { ...defaultRestock(), lastAt: game.time.worldTime },
         ledger: []
       }
     }
@@ -698,7 +712,7 @@ export function newTraderData({ name, img, greeting = "", startingAttitude, fold
  *
  * A copied Trader must not inherit the original's opinions: "the same shop in the next town"
  * is the common reason to duplicate one, and it has never met the party. Nor its ledger — the
- * copy has sold nothing to anybody.
+ * copy has sold nothing to anybody. Its restock clock starts afresh for the same reason.
  * @param {object} data  Actor data from `toObject()`.
  * @returns {object}
  */
@@ -706,7 +720,14 @@ export function clearHistory(data) {
   const flags = data.flags?.[MODULE_ID] ?? {};
   return {
     ...data,
-    flags: { ...data.flags, [MODULE_ID]: { ...flags, attitude: {}, spend: {}, haggle: {}, ledger: [] } }
+    flags: {
+      ...data.flags,
+      [MODULE_ID]: {
+        ...flags,
+        attitude: {}, spend: {}, haggle: {}, ledger: [],
+        restock: { ...sanitizeRestock(flags.restock), lastAt: game.time.worldTime }
+      }
+    }
   };
 }
 
@@ -769,6 +790,10 @@ export function clearLedger(actor) {
 export async function applyArchetype(actor, archetype) {
   const update = archetypeUpdate(archetype);
   if ( !Object.keys(update).length ) return;
+  const base = `flags.${MODULE_ID}.restock`;
+  update[`${base}.lastAt`] = restockClock(
+    traderData(actor).restock, update[`${base}.mode`], game.time.worldTime
+  );
   await actor.update(update);
   logTrader(actor, `archetype applied: ${archetype.id}`);
 }

@@ -285,8 +285,8 @@ export function archetypeFromTrader({ id, name, data, recipe, icon }) {
  * The flag writes that apply an archetype to a Trader, as an `Actor#update` payload.
  *
  * Dotted paths rather than a whole flag object, so what the archetype does not describe — the
- * greeting, stored attitudes, the ledger, and the restock clock's `lastAt` — is left exactly as
- * it was. Changing a Blacksmith into an Apothecary must not make it forget the party.
+ * greeting, stored attitudes, the ledger — is left exactly as
+ * it was. The caller owns the restock clock (`trader.mjs#applyArchetype`). Changing a Blacksmith into an Apothecary must not make it forget the party.
  * @param {Archetype} archetype
  * @returns {Record<string, *>}
  */

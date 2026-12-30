@@ -7,8 +7,8 @@ import {
   totalCp
 } from "../data/pricing.mjs";
 import {
-  acceptsItem, availableQty, effectiveValueCp, isFixedValue, lineVisible, newLinesFromSale, sourceUuid,
-  stockKey, transferData
+  acceptsItem, availableQty, effectiveValueCp, isFixedValue, keepsEmptyLine, lineVisible, mergeRequests,
+  newLinesFromSale, overrideCaps, saleValueCp, sourceUuid, stockKey, transferData
 } from "../data/stock.mjs";
 import {
   bookSpend, getAttitude, purse, recordTrade, stockEntries, stockLimit, stockLine, traderData
@@ -66,7 +66,7 @@ export function planTrade({ trader, actor, payer = actor, intent }) {
   const attitude = getAttitude(trader, actor);
   const chaMod = actor.system?.abilities?.cha?.mod ?? 0;
   const multipliers = resolveMultipliers({ trader, actor, chaMod, attitude });
-  const filter = traderData(trader).buyFilter;
+  const { buyFilter: filter, restock } = traderData(trader);
   // Read once per plan: gems, art and trade goods at full value is a world rule.
   const fixedValue = !!setting(SETTINGS.fixedValueGoods);
 
@@ -74,11 +74,8 @@ export function planTrade({ trader, actor, payer = actor, intent }) {
   const selling = [];
 
   /* --- What the character is taking from the Trader --------------------- */
-  for ( const request of intent?.buy ?? [] ) {
-    const qty = wholeQty(request?.qty);
-    if ( qty <= 0 ) continue;
-
-    const item = trader.items.get(request?.id);
+  for ( const { id, qty } of mergeRequests(intent?.buy) ) {
+    const item = trader.items.get(id);
     if ( !item ) throw new Error(t("error.stockGone"));
 
     const line = stockLine(item);
@@ -107,16 +104,15 @@ export function planTrade({ trader, actor, payer = actor, intent }) {
       valueCp,
       fixed,
       unlimited: line.unlimited,
-      available
+      available,
+      keepEmpty: keepsEmptyLine(item, line, restock.mode)
     });
   }
 
   /* --- What the character is handing over -------------------------------- */
-  for ( const request of intent?.sell ?? [] ) {
-    const qty = wholeQty(request?.qty);
-    if ( qty <= 0 ) continue;
-
-    const item = actor.items.get(request?.id);
+  const caps = overrideCaps(stockEntries(trader));
+  for ( const { id, qty } of mergeRequests(intent?.sell) ) {
+    const item = actor.items.get(id);
     if ( !item ) throw new Error(t("error.itemGone"));
 
     const held = Math.max(0, Math.floor(Number(item.system?.quantity) || 0));
@@ -127,7 +123,7 @@ export function planTrade({ trader, actor, payer = actor, intent }) {
     const { accepted, reason } = acceptsItem(item, filter, null);
     if ( !accepted ) throw new Error(t(`reject.${reason}`));
 
-    const valueCp = effectiveValueCp(item, null);
+    const valueCp = saleValueCp(item, caps);
     const fixed = isFixedValue(item, fixedValue);
     selling.push({
       id: item.id,
@@ -145,14 +141,16 @@ export function planTrade({ trader, actor, payer = actor, intent }) {
   if ( !buying.length && !selling.length ) throw new Error(t("error.nothingStaged"));
 
   // Room on the shelf for what is sold. Checked before anything is written, because a sale the
-  // Trader has no room for is a refusal, not a failure to roll back. Lines this deal empties are
-  // gone by the time the sold goods arrive, so they make room.
+  // Trader has no room for is a refusal, not a failure to roll back. Lines this deal empties
+  // make room, and so do lines already standing empty until a restock: a sold-out shop must still
+  // be able to buy.
   if ( selling.length ) {
-    const emptied = new Set(buying.filter(l => !l.unlimited && l.qty >= l.available).map(l => l.id));
-    const shelf = stockEntries(trader).filter(e => !emptied.has(e.id)).map(e => e.item);
-    const adding = newLinesFromSale(shelf, selling.map(l => l.item));
+    const emptied = new Map(buying.filter(l => !l.unlimited && l.qty >= l.available).map(l => [l.id, l]));
+    const shelf = stockEntries(trader).filter(e => emptied.get(e.id)?.keepEmpty !== false);
+    const filled = shelf.filter(e => !emptied.has(e.id) && availableQty(e.item, e.line) > 0).length;
+    const adding = newLinesFromSale(shelf.map(e => e.item), selling.map(l => l.item));
     const max = stockLimit(trader);
-    if ( adding > 0 && shelf.length + adding > max ) {
+    if ( adding > 0 && filled + adding > max ) {
       throw new Error(t("error.shopFull", { name: trader.name, max }));
     }
   }
@@ -281,12 +279,6 @@ function sanitizeCoins(raw) {
   return Object.keys(out).length ? out : null;
 }
 
-/** A request's quantity as a whole positive number, or 0. */
-function wholeQty(raw) {
-  const n = Math.floor(Number(raw) || 0);
-  return n > 0 ? n : 0;
-}
-
 /* -------------------------------------------- */
 /*  Applying                                    */
 /* -------------------------------------------- */
@@ -299,7 +291,8 @@ function wholeQty(raw) {
  *  1. **Coin first.** Currency is the only thing that can fail for a reason validation could
  *     miss (a concurrent purchase by the same character on another client), and it is the
  *     cheapest thing to have not happened.
- *  2. **Then the Trader's stock**, decremented or removed, and what the character sold added.
+ *  2. **Then the Trader's stock**, decremented (or removed, when nothing would refill it), and what
+ *     the character sold added.
  *  3. **Then the character's items** — removals, then the new items.
  *
  * ## When a write fails partway
@@ -377,7 +370,7 @@ async function writeGoods(plan, journal) {
     // An unlimited line is the point of being unlimited: it never depletes.
     if ( line.unlimited ) continue;
     const left = line.available - line.qty;
-    if ( left > 0 ) stockUpdates.push({ id: line.id, qty: line.qty, left });
+    if ( left > 0 || line.keepEmpty ) stockUpdates.push({ id: line.id, qty: line.qty, left });
     else stockDeletes.push(line.id);
   }
   await takeQuantities(trader, stockUpdates, journal, "shelf");
@@ -431,7 +424,7 @@ async function deleteItems(owner, ids, journal, label) {
   const saved = ids.map(id => owner.items.get(id)?.toObject()).filter(Boolean);
   await owner.deleteEmbeddedDocuments("Item", ids);
   journal.record(`${label}: removed items on ${owner.name}`, async () => {
-    const back = await owner.createEmbeddedDocuments("Item", saved, { keepId: true, [MODULE_ID]: { restoring: true } });
+    const back = await owner.createEmbeddedDocuments("Item", saved, { keepId: true, [MODULE_ID]: { settling: true } });
     // Refused as quietly as a grant can be; say so, so the GM is told what is still missing.
     if ( back.length !== saved.length ) throw new Error(`${saved.length - back.length} item(s) could not be restored`);
   });
@@ -451,7 +444,7 @@ async function deleteItems(owner, ids, journal, label) {
  */
 async function createItems(owner, data, journal, label) {
   if ( !data.length ) return [];
-  const created = await owner.createEmbeddedDocuments("Item", data);
+  const created = await owner.createEmbeddedDocuments("Item", data, { [MODULE_ID]: { settling: true } });
   const ids = created.map(item => item.id);
   if ( ids.length ) {
     journal.record(`${label}: new items on ${owner.name}`,
@@ -496,7 +489,7 @@ async function awardGoodwill(plan) {
  *
  * `uuid` is the item's **compendium source**, not the embedded copy it was traded from. The
  * embedded one is the wrong thing to link: the Trader's copy may have been deleted by the very
- * purchase the receipt describes (buying the last of a line removes the row), and a character's
+ * purchase the receipt describes (see `stock.mjs#keepsEmptyLine`), and a character's
  * copy is not something the rest of the table can open. The compendium entry is durable, is
  * what a player actually wants to read, and is readable by everyone.
  *
@@ -679,10 +672,10 @@ async function absorbSoldItems(trader, selling, journal) {
 
     const source = transferData(line.item.toObject(), line.qty);
     // Bought-in stock starts with sane shop settings rather than inheriting whatever the
-    // character's copy carried.
+    // character's copy carried. `boughtIn` is what stops a restock conjuring more of it.
     source.flags = {
       ...source.flags,
-      [MODULE_ID]: { unlimited: false, overrideCp: null, revealAt: null, baseQty: line.qty }
+      [MODULE_ID]: { unlimited: false, overrideCp: null, revealAt: null, baseQty: line.qty, boughtIn: true }
     };
     toCreate.push(source);
   }

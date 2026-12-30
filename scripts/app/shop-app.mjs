@@ -72,6 +72,9 @@ export class ShopApp extends ShopShellBase {
   /** Every open shop, by `traderId:actorId`, so a second click reuses the window. */
   static #open = new Map();
 
+  /** Shops still waiting on the GM for their first context, by the same key. */
+  static #opening = new Map();
+
   /** The staging state. Plain data, no Foundry — see {@link module:app/shop-state}. */
   #state = new ShopState();
 
@@ -126,6 +129,22 @@ export class ShopApp extends ShopShellBase {
       return existing;
     }
 
+    // Two opens close together — a double-clicked chat card, or "Show to players" landing as the
+    // player clicks — share one window. The window only joins `#open` once the GM has answered, so
+    // without this both got past the check above and made one each.
+    const pending = this.#opening.get(key);
+    if ( pending ) return pending;
+    const opening = this.#launch({ key, traderId, character, payer });
+    this.#opening.set(key, opening);
+    try {
+      return await opening;
+    } finally {
+      this.#opening.delete(key);
+    }
+  }
+
+  /** Build, fill and show a new shop window. The body of {@link ShopApp.open}. */
+  static async #launch({ key, traderId, character, payer }) {
     const app = new this();
     app.#traderId = traderId;
     app.#actorId = character.id;
