@@ -1,103 +1,208 @@
-![](https://img.shields.io/badge/Foundry-v14.367-informational) 
-![](https://img.shields.io/badge/D&D-v6.0.1-informational)
-![Latest Release Download Count](https://img.shields.io/github/downloads/IainFielding/Simple-DnD-Magic-Shop/latest/module.zip?label=Downloads) [![Ko-fi](https://img.shields.io/badge/Ko--fi-sogrom?logo=ko-fi&logoColor=white)](https://ko-fi.com/sogrom)<br>
+<div align="center">
 
 # Simple D&D Magic Shop
 
-Traders your players can actually haggle with, for Foundry VTT and the D&D 5e system.
+**Traders your players can actually haggle with, for Foundry VTT and D&D 5e.**
 
-The GM stocks a Trader and pushes it to chat. A player clicks the card and a full-screen shop
-opens — at *their* prices, because what an item costs depends on their character's Charisma and on
-how much the Trader likes them. Buy, sell, or barter item-for-item; gold and goods move on both
-sides, and the Trader's purse can run dry.
+![Foundry v14.371](https://img.shields.io/badge/Foundry-v14.371-informational)
+![D&D 5e v6.1.2](https://img.shields.io/badge/D&D-v6.1.2-informational)
+![Latest Release Download Count](https://img.shields.io/github/downloads/IainFielding/Simple-DnD-Magic-Shop/latest/module.zip?label=Downloads)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-sogrom?logo=ko-fi&logoColor=white)](https://ko-fi.com/sogrom)
 
-> **Feature complete and verified.** See [docs/PLAN.md](docs/PLAN.md) for the design and
-> [docs/API.md](docs/API.md) for the module API. 373 unit tests and 546 end-to-end assertions
-> against a live Foundry world, run with a GM and two player clients joined at once.
+[Install](#install) · [Your first shop](#your-first-shop) · [For players](#for-players) · [For GMs](#for-gms) · [Settings](#settings) · [API](#for-macro-and-module-authors)
 
-## Requirements
+</div>
 
-| | |
-| --- | --- |
-| Foundry VTT | v14 (verified 14.367) |
-| Game system | D&D 5e **6.0.0** or later in the 6.x line |
+![Alfira shopping at Dammon's: her pack on the left, his shelves on the right, and the deal on the counter between them](media/shop.webp)
 
-## What it does
+Stock a Trader, post them to chat, and let the party loose. Each player gets the shop at **their own
+character's prices**, set by their Charisma and by how much this Trader likes them. They can buy,
+sell, barter and haggle. Gold and goods really change hands, and the Trader's purse can run dry.
 
-- **Traders are Actors the module owns.** Stock is real dnd5e items, so prices, rarity,
-  attunement and tooltips all come for free, and quantity is just the item's own quantity.
-  A Trader holds up to 150 different items by default (a world setting, up to 300); a stack of
-  anything counts once.
-- **Attitude, 0 to 100, per character per Trader.** It moves prices, and it gates stock a Trader
-  will only show once it trusts you. It drifts up as a character spends, and the GM can set it
-  directly.
-- **Prices follow one model.** Charisma is the dominant term, goodwill is the second, and the
-  curves are shaped so that buying an item and selling it straight back always loses money — no
-  gold loop, in one shop or across every shop in the world.
-- **The GM is the authority.** A player's client never computes a price it then gets to pay: it
-  sends what it wants — item ids and quantities, nothing price-shaped — and a GM client derives
-  the price, re-checks the stock, the purses and the buy filter, and settles. A trade is
-  all-or-nothing: a refusal or a vetoed trade writes nothing at all, and a write that fails
-  partway is undone. A GM with the game open in two tabs still settles each trade exactly once.
-- **Trade and Barter.** Gold on one side, or goods against goods with coin balancing the
-  difference. A sale and a purchase settle together, so trading the old sword toward the new one
-  works even when the purse alone could not cover it.
-- **Pay from the party fund.** A character in a dnd5e Group can pay from the Group's purse, when
-  their player owns the Group. The GM grants that with ordinary Foundry ownership.
-- **A ledger for every Trader.** Every settled trade is recorded: the GM sees all of them in the
-  Trader Manager, and a player's shop shows them their own dealings with that Trader.
-- **Archetypes.** Start a Trader as a Blacksmith, Apothecary, Arcanist, Fence or one of the other
-  built-ins, stock its shelves in the same click, or save your own Trader as an archetype.
-- **Stock a whole folder at once.** Drop a folder from a compendium or the Items sidebar, or a
-  whole compendium, on the Trader Manager and everything in it, subfolders included, goes on the
-  shelves after one confirmation.
-- **Export and import.** Download a Trader, stock and all, and import it into another world. What
-  it thinks of your players, and its ledger, stay behind.
-- **Real magic items.** The Dungeon Master's Guide ships "Weapon, +1, +2, or +3" and Flame Tongue
-  as templates with no weapon attached. Press **Magic item…** in the Stock tab (or drop a template
-  on the Trader), choose the template, the enchantment and the
-  base item, and the Trader stocks a real "Longsword +1". The generator and roll tables do the same
-  at random, and **Spell scroll…** (or dropping a spell) stocks a real scroll of that spell.
-- **See why a price is what it is.** Hover a price for where it comes from: the list value, the
-  character's Charisma, the Trader's attitude. Gems, art objects and trade goods trade at full
-  value, as the rules say.
-- **Haggle.** A player picks Persuasion, Deception, Intimidation or Performance and makes the
-  check, rolled by the GM's client for everyone to see. Success warms the Trader; failure cools it
-  and rules that approach out until tomorrow.
-- **Show to players.** One button opens the shop on every connected player's screen, each at
-  their own character's prices.
-- **Items change hands clean.** A player's pack shows what they have equipped or attuned, and a
-  sold or bought item arrives unequipped and unattuned.
+## See it in action
+
+![Opening the shop from chat, filling the counter, haggling and confirming the trade](media/demo.webp)
+
+Here Alfira opens Dammon's shop from chat, puts a few things on the counter and talks him round. Her
+prices drop, and he likes her enough to bring out a suit of armour he had been keeping back.
+
+## Same trident, different price
+
+| Alfira: Charisma 20, and Dammon likes her | Lann Tarv: Charisma 6, and he doesn't |
+| :---: | :---: |
+| ![Alfira pays about 701 gp](media/price-alfira.webp) | ![Lann Tarv pays 1,079 gp](media/price-lann.webp) |
+| Pays **701 gp** | Pays **1,079 gp** |
+
+Hover any price on the counter to see where it comes from. Charisma matters most and goodwill comes
+second. Buying something and selling it straight back never turns a profit, even when you mark the price
+down, so there is no gold loop to find.
+
+## Install
+
+In Foundry, open **Add-on Modules → Install Module**, paste this manifest URL and press **Install**:
+
+```
+https://github.com/IainFielding/Simple-DnD-Magic-Shop/releases/latest/download/module.json
+```
+
+You need **Foundry VTT v14** and the **D&D 5e system 6.0.0 or later** in the 6.x line. A GM has to be
+logged in for players to shop.
+
+## Your first shop
+
+1. Enable the module, then open the **Trader Manager** from the shop button in the scene controls, or
+   from *Configure Settings → Manage Traders*.
+2. Press **New Trader**, and give them a name, a portrait and some gold.
+3. Pick an archetype, such as Blacksmith, and press **Apply and stock the shelves**.
+4. Press **Post to chat**. Players click the card, and they're shopping.
+
+## For players
+
+### Look before you buy
+
+<img src="media/tooltip.webp" alt="Hovering a trident shows its full item card" width="100%">
+
+Hover an item for its full card. Border colours show rarity, and a warning badge marks anything your
+character would struggle to use. Double-click or drag an item to put it on the counter, or right-click
+for more. You can also search and filter both sides.
+
+### Swap, don't shop
+
+![Bartering a lantern, a scroll and 150 gp for a hood, gloves and a ring from Omeluum](media/barter.webp)
+
+Switch to **Barter** to trade goods for goods, with coins to make up the difference. In **Trade**, what
+you sell counts towards what you buy, so the old sword can help pay for the new one.
+
+### Talk them round
+
+<table>
+<tr>
+<td width="55%"><img src="media/haggle.webp" alt="Choosing how to haggle: Persuasion, Deception, Intimidation or Performance"></td>
+<td width="45%"><img src="media/chat.webp" alt="The Trader's card, the haggle roll and the receipt in chat"></td>
+</tr>
+</table>
+
+Choose Persuasion, Deception, Intimidation or Performance and make the check in front of everyone.
+Succeed and the Trader warms to you. Fail and they cool, and you can't try that approach on them again
+until tomorrow.
+
+Every deal posts a receipt. Players can also:
+
+- **Look back** at their own past trades with a Trader.
+- **Pay from the party fund**, if the GM has made them an owner of the party's Group.
+
+## For GMs
+
+### Start from an archetype
+
+![The Trader Manager's Identity tab, with the Blacksmith archetype chosen](media/manager-identity.webp)
+
+General Store, Blacksmith, Apothecary, Outfitter, Arcanist, Jeweller or Fence: one click sets what a
+Trader stocks, what they buy and how often they restock. You can save your own Traders as archetypes
+too.
+
+### Fill the shelves your way
+
+![The Stock tab: quantities, restock levels, price overrides and reveal thresholds](media/manager-stock.webp)
+
+- **Drag in** items, a whole folder, or an entire compendium.
+- **Browse** your compendiums, or draw from a roll table.
+- **Generate** stock by rarity, item type, price and source.
+- **Fine-tune** each item: quantity, unlimited supply, your own price, or **Reveal at**, which keeps it
+  off the shelf until the Trader likes a character enough.
+
+![Generating stock from a budget for each rarity](media/manager-generator.webp)
+
+### Make real magic items
+
+<img src="media/magic-item.webp" alt="Making a Flame Tongue greatsword" width="480" align="right">
+
+The *Dungeon Master's Guide* gives you Flame Tongue and "Weapon, +1, +2, or +3" as templates, with no
+weapon attached.
+
+Press **Magic item…**, choose the enchantment and what it goes on, and your Trader stocks a finished
+Flame Tongue greatsword.
+
+**Spell scroll…** does the same for any spell.
+
+<br clear="right">
+
+### Traders who remember
+
+![The Attitudes tab: what Dammon thinks of each character, and the prices that gives them](media/manager-attitudes.webp)
+
+Every Trader has an opinion of every character, from 0 to 100. It rises as they spend, moves when they
+haggle, and you can set it whenever the story calls for it.
+
+### A record of every deal
+
+![The Ledger tab: who bought and sold what, and for how much](media/manager-ledger.webp)
+
+### And the rest
+
+- **Show to players** opens the shop on every connected player's screen at once.
+- **Choose what a Trader buys** by item type and rarity. Anything else is greyed out, with the reason.
+- **Restock** on a timer of in-game days, by hand, or never. Sold-out items come back with the rest.
+- **Export and import** a Trader, stock and all, to use in another world.
+- **Gems, art and trade goods** change hands at full value, as the rules say. You can switch this off.
+- **Matches Ember.** With the Ember module active, both windows take on its look.
 
 ## Settings
 
-Everything lives under *Configure Settings → Module Settings*, plus a **Manage Traders** button
-that opens the Trader Manager. The pricing curve is a preset (Fair, Standard, Harsh, or your own
-six numbers), and there are knobs for starting attitude, how fast spending earns goodwill, whether
-the shop opens full screen or windowed, and whether the GM gets a toolbar button.
+Find these under *Configure Settings → Module Settings*.
 
-## What it does not guarantee
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Pricing | Standard | How hard Traders bargain: **Fair**, **Standard** or **Harsh** |
+| Starting attitude | 50 | How Traders feel about someone they've just met |
+| Copper spent per point of attitude | 10,000 (100 gp) | How quickly spending earns goodwill |
+| Attitude earned per visit | 5 | The most goodwill one in-game day of shopping can earn |
+| Good and bad haggles | 5 each | How far a haggle moves a Trader |
+| Window style | Windowed | A window, or **Full screen** as pictured here |
+| Most items one Trader can stock | 150 | Up to 300. A stack counts once |
+| Toolbar button | On | The GM's shortcut to the Trader Manager |
 
-Foundry replicates every Actor document to every connected client — ownership gates opening a
-sheet and writing to it, not the data arriving. So a player cannot open, edit or trade against a
-Trader outside the shop, but a determined one could read its stock from the browser console.
-**Reveal-at-attitude keeps premium stock out of the shop and out of the data a shop is built
-from; it is not a secrecy control.** Everything about money is enforced properly — see
-[docs/PLAN.md §6](docs/PLAN.md).
+## Good to know
 
-## Development
+**Prices can't be faked.** A player's client only says what it wants. The GM's client works out the
+price, checks the stock and both purses, and settles the whole trade or none of it.
+
+**Hidden stock is not a secret from a determined player.** Items waiting on **Reveal at** never appear
+in the shop, but Foundry sends every actor to every connected client, so someone could find them
+through the browser console.
+
+## For macro and module authors
+
+The API is at `game.modules.get("sogrom-simple-dnd5e-magic-shop").api`. This GM macro opens a new
+blacksmith for business:
+
+```js
+const { api } = game.modules.get("sogrom-simple-dnd5e-magic-shop");
+
+const smith = await api.createTrader({ name: "Dammon", greeting: "Honest steel, fair prices." });
+await smith.update({ "system.currency.gp": 2000 });
+await api.applyArchetype(smith.id, "builtin-blacksmith", { stock: true });
+await api.postTraderCard(smith.id);
+```
+
+There are hooks for shops, trades, attitudes, restocking and haggling, such as
+`simpleMagicShop.tradeCompleted`. Return `false` from a `pre…` hook, such as
+`simpleMagicShop.preTrade`, to stop something happening. The full list is in
+[scripts/config.mjs](scripts/config.mjs), and every API call is documented in
+[scripts/api.mjs](scripts/api.mjs).
+
+<details>
+<summary><b>Working on the module</b></summary>
+
+<br>
 
 ```bash
 npm install
-npm run check      # syntax, JSON, localisation keys, lint, unit tests
+npm run check      # syntax, JSON, localisation keys, packaging, lint and unit tests
 ```
 
-`npm run check` runs five gates. The localisation check is worth knowing about: there is no
-build step, so a mistyped key renders in the live game as the raw key, and this catches it.
-
-The end-to-end harness in `test-e2e/` drives a real Foundry install with a GM and **two player
-clients joined at once** — the only way to test the permission boundary, and the reason this
-harness exists rather than borrowing the character creator's.
+The end-to-end harness in `test-e2e/` drives a real Foundry with a GM and two players joined at once.
+Foundry locks its data folder, so close the app first.
 
 ```bash
 cd test-e2e
@@ -106,13 +211,20 @@ cp config.example.mjs config.mjs    # then edit the paths
 npm run link-module
 npm run provision
 npm test
+npm run screenshots                 # retakes every picture on this page
 ```
 
-Foundry locks its data directory, so close the desktop app before running it.
+See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
-## Licence
+</details>
 
-Freeware — see [LICENSE](LICENSE). The bundled Cinzel and Spectral fonts are SIL OFL 1.1.
+## Licence and credits
 
-Unofficial fan content. Dungeons & Dragons and D&D are trademarks of Wizards of the Coast. This
-module ships no game content of its own; it works with content you already own.
+Freeware: see [LICENSE](LICENSE). The bundled Cinzel and Spectral fonts are SIL OFL 1.1.
+
+**The module includes no game content.** It works with what you already own. The items and portraits
+pictured come from separate Foundry modules for *Baldur's Gate 3*, *The Griffon's Saddlebag* and the
+official D&D books, and belong to their respective owners.
+
+Unofficial fan content, not affiliated with or endorsed by Wizards of the Coast. Dungeons & Dragons and
+D&D are trademarks of Wizards of the Coast.

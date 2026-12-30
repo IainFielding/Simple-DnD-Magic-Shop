@@ -9,7 +9,9 @@
     "test": "node run.mjs",
     "test:bare": "node run.mjs --world=magicshop-bare",
     "hold": "node run.mjs --hold",
-    "memory": "node memory.mjs"
+    "memory": "node memory.mjs",
+    "screenshots": "node screenshots.mjs",
+    "cover": "node cover.mjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"

@@ -101,6 +101,10 @@ for ( const key of ["id", "title", "description", "version", "compatibility", "a
 for ( const path of manifest.esmodules ?? [] ) requireFile(path, "module.json esmodules");
 for ( const path of manifest.styles ?? [] ) requireFile(path, "module.json styles");
 for ( const lang of manifest.languages ?? [] ) requireFile(lang.path, `module.json language "${lang.lang}"`);
+for ( const { url } of manifest.media ?? [] ) {
+  // Media urls are relative to Foundry's data folder rather than to the module.
+  if ( !/^https?:/.test(url) ) requireFile(url.replace(`modules/${manifest.id}/`, ""), "module.json media");
+}
 if ( manifest.license ) requireFile(manifest.license, "module.json license");
 
 // The id is written in two places, and Foundry only loads a module whose folder, manifest id and

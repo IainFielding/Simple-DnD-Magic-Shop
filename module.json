@@ -6,7 +6,7 @@
   "compatibility": {
     "minimum": "14.359",
     "maximum": "14.999",
-    "verified": "14.367"
+    "verified": "14.371"
   },
   "authors": [
     {
@@ -25,7 +25,7 @@
         "compatibility": {
           "minimum": "6.0.0",
           "maximum": "6.99.99",
-          "verified": "6.0.1"
+          "verified": "6.1.2"
         }
       }
     ]
@@ -44,6 +44,13 @@
       "lang": "en",
       "name": "English",
       "path": "lang/en.json"
+    }
+  ],
+  "media": [
+    {
+      "type": "setup",
+      "url": "modules/sogrom-simple-dnd5e-magic-shop/assets/cover.webp",
+      "loop": false
     }
   ],
   "url": "#{URL}#",

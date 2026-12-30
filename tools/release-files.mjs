@@ -18,6 +18,7 @@ export const RELEASE_FILES = Object.freeze([
   "module.json",
   "README.md",
   "LICENSE",
+  "assets",
   "scripts",
   "styles",
   "fonts",
