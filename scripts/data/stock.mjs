@@ -103,6 +103,77 @@ export function effectiveValueCp(item, line) {
 }
 
 /**
+ * The lowest price override on each kind of thing a Trader stocks, by {@link stockKey}.
+ *
+ * What a Trader pays for something is capped by this. A GM who marks an 840 gp blade down to
+ * 200 gp has said what it is worth *here*; paid for at its list value, the same blade could be
+ * bought at the marked-down price and sold straight back for a profit, over and over.
+ * @param {{item: object, line: StockLine}[]} entries
+ * @returns {Map<string, number>}  Copper, only for goods with an override.
+ */
+export function overrideCaps(entries) {
+  const caps = new Map();
+  for ( const { item, line } of entries ?? [] ) {
+    const { overrideCp } = sanitizeLine(line);
+    if ( overrideCp === null ) continue;
+    const key = stockKey(item);
+    caps.set(key, Math.min(caps.get(key) ?? Infinity, overrideCp));
+  }
+  return caps;
+}
+
+/**
+ * The list value a Trader reckons a character's own item at: its price, or the Trader's own
+ * marked-down price for the same thing where that is lower. An override *above* the list value
+ * is ignored, so raising a price never raises what the Trader pays.
+ * @param {object} item
+ * @param {Map<string, number>} caps  From {@link overrideCaps}.
+ * @returns {number}  Copper.
+ */
+export function saleValueCp(item, caps) {
+  return Math.min(effectiveValueCp(item, null), caps?.get(stockKey(item)) ?? Infinity);
+}
+
+/**
+ * Whether a line stays on the Trader, at quantity 0, once its last unit is bought.
+ *
+ * It has to for a restock to have anything to refill. Two exceptions. A Trader that never
+ * restocks has no use for an empty line, and neither has one line of something a character sold
+ * in: refilling that would conjure a second copy of a one-off. An overridden line stays whatever
+ * else is true, because it is what caps the buy-back price ({@link overrideCaps}).
+ * @param {object} item
+ * @param {StockLine} line
+ * @param {string} restockMode
+ * @returns {boolean}
+ */
+export function keepsEmptyLine(item, line, restockMode) {
+  if ( sanitizeLine(line).overrideCp !== null ) return true;
+  return restockMode !== "none" && !isBoughtIn(item);
+}
+
+/** Whether a line began as something a character sold to the Trader, rather than the GM's stock. */
+export function isBoughtIn(item) {
+  return item?.flags?.[MODULE_ID]?.boughtIn === true;
+}
+
+/**
+ * Fold repeated ids in one side of a trade request into a single quantity each.
+ *
+ * Every line is checked against what is held or stocked, so the same id listed twice would be
+ * checked twice against the same count — and three on the shelf could be sold as five.
+ * @param {{id: string, qty: number}[]} requests
+ * @returns {{id: string, qty: number}[]}  Whole, positive quantities only.
+ */
+export function mergeRequests(requests) {
+  const byId = new Map();
+  for ( const request of Array.isArray(requests) ? requests : [] ) {
+    const qty = Math.floor(Number(request?.qty) || 0);
+    if ( qty > 0 ) byId.set(request.id, (byId.get(request.id) ?? 0) + qty);
+  }
+  return [...byId].map(([id, qty]) => ({ id, qty }));
+}
+
+/**
  * Whether an item trades at full value — a gemstone, an art object or a trade good — so neither
  * Charisma nor attitude moves its price. See `config.mjs#FIXED_VALUE_LOOT` for why.
  *
@@ -149,7 +220,7 @@ export function stockRoom(lineCount, max = maxStockLines()) {
  *
  * Shared by the receipt's link and the shop's "View item", so the two always open the same thing.
  * The traded copy is the last resort, not the first: it lives on a Trader the player cannot open,
- * and buying the last of a line deletes it.
+ * and may be gone once its last unit is bought.
  *
  *  - An item made from a magic item template shows the **template**: a Flame Tongue should open
  *    the Flame Tongue, not the plain longsword it was built on.

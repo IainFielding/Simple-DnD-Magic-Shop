@@ -202,7 +202,8 @@ export async function importTrader(raw) {
   });
   Object.assign(data.flags[MODULE_ID], {
     buyFilter: trader.buyFilter,
-    restock: { ...trader.restock, lastAt: 0 },
+    // The clock is this world's, and starts now.
+    restock: { ...trader.restock, lastAt: game.time.worldTime },
     attitudeGain: trader.attitudeGain,
     allUnlimited: trader.allUnlimited,
     noStockLimit: trader.noStockLimit

@@ -24,6 +24,7 @@ export const DATA_DIR = `${DATA_PATH}/Data`;
  */
 export const PORT = 30098;
 
+/** `https:` when Foundry has an SSL certificate configured (`sslCert` in its options.json). */
 export const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 /** The module under test, junction-linked into `Data/modules` by `npm run link-module`. */

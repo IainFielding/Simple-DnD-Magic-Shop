@@ -8,20 +8,31 @@
  */
 
 import { spawn } from "node:child_process";
+import http from "node:http";
+import https from "node:https";
 import { setTimeout as sleep } from "node:timers/promises";
 import { BASE_URL, DATA_PATH, FOUNDRY_ROOT, PORT, SERVER_TIMEOUT_MS } from "../config.mjs";
 
 /** Grace period between the port opening and the first client connection. See {@link launch}. */
 const SETTLE_MS = 3000;
 
-/** Whether something is already listening on our port — usually a crashed previous run. */
+/**
+ * Whether something is already answering on our port — usually a crashed previous run.
+ *
+ * Asked over whichever scheme `BASE_URL` names. A Foundry with an SSL certificate configured
+ * serves HTTPS only, and that certificate is normally self-signed, which `fetch` cannot be told
+ * to accept; the check is skipped here because the only host ever asked is this machine.
+ */
 export async function portInUse() {
-  try {
-    await fetch(BASE_URL, { signal: AbortSignal.timeout(2000) });
-    return true;
-  } catch {
-    return false;
-  }
+  const client = BASE_URL.startsWith("https:") ? https : http;
+  return new Promise(resolve => {
+    const request = client.get(BASE_URL, { rejectUnauthorized: false, timeout: 2000 }, response => {
+      response.resume();
+      resolve(true);
+    });
+    request.on("timeout", () => request.destroy(new Error("timed out")));
+    request.on("error", () => resolve(false));
+  });
 }
 
 /**

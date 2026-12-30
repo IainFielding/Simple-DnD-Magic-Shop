@@ -141,7 +141,9 @@ export async function rollbackSuite() {
     report.equal("nothing was granted", buyer.items.filter(i => i.name.includes("Blade")).length, 0);
     report.equal("nothing reached the ledger", mod.trader.ledgerOf(trader).length, 0);
 
-    // The last of a line is deleted by a purchase; a rollback must bring the row back.
+    // The last of a line is deleted by a purchase when the Trader never restocks; a rollback must
+    // bring the row back.
+    await trader.setFlag(MODULE, "restock.mode", "none");
     await blade.update({ "system.quantity": 1 });
     hook = Hooks.on("preCreateItem", item => (item.parent?.id === buyer.id && item.name.includes("Blade") ? false : undefined));
     await report.rejects("buying the last one and failing is refused", () => mod.transaction.settle({
@@ -474,7 +476,10 @@ export async function stockLimitSuite() {
       intent: { mode: "trade", buy: [{ id: crate.id, qty: 1 }], sell: [{ id: idol.id, qty: 1 }], goldCp: 0 }
     });
     report.check("buying the last of a line makes room for a sale in the same deal", !!named(trader, "Odd Idol"));
-    report.equal("and the shelves stay at 150", mod.trader.stockEntries(trader).length, 150);
+    const lines = mod.trader.stockEntries(trader);
+    report.equal("and the filled shelves stay at 150", lines.filter(e => e.item.system.quantity > 0).length, 150);
+    report.equal("with the emptied line kept for the next restock", trader.items.get(crate.id)?.system.quantity, 0);
+    await trader.items.get(crate.id)?.delete();
 
     // Import: a file with more than the limit arrives with the limit.
     const file = api().exportTrader(trader.id);

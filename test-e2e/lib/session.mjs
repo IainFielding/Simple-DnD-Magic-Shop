@@ -105,7 +105,8 @@ export class Session {
       ]
     });
 
-    const context = await browser.newContext({ viewport, deviceScaleFactor });
+    // `ignoreHTTPSErrors` for a Foundry served over its own self-signed certificate.
+    const context = await browser.newContext({ viewport, deviceScaleFactor, ignoreHTTPSErrors: true });
     const page = await context.newPage();
     const session = new Session(browser, context, page, user);
 
@@ -169,7 +170,8 @@ export class Session {
   async join() {
     await this.page.goto(`${BASE_URL}/join`, { waitUntil: "domcontentloaded" });
 
-    const select = this.page.locator("select[name=userid]");
+    // Case-insensitive: build 371 renamed the field from `userid` to `userId`.
+    const select = this.page.locator("select[name=userid i]");
     const username = this.page.locator("input[name=username]");
     await Promise.race([
       select.waitFor({ timeout: 30_000 }),
@@ -179,7 +181,12 @@ export class Session {
         + `input[name=username]. Page: ${this.page.url()}`);
     });
 
-    if ( await select.count() ) await select.selectOption({ label: this.userName });
+    if ( await select.count() ) {
+      // Build 371 greys out anybody already logged in. The server still lets them join again — it is
+      // only the option that is disabled — and two tabs as one GM is something a suite has to test.
+      await select.evaluate(el => { for ( const option of el.options ) option.disabled = false; });
+      await select.selectOption({ label: this.userName });
+    }
     else await username.fill(this.userName);
     await this.page.locator("button[name=join]").click();
 

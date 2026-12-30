@@ -211,7 +211,7 @@
         "attitude": "Attitude",
         "prices": "Buys / sells",
         "spent": "Spent here",
-        "cha": "Charisma {mod}",
+        "cha": "Charisma {score} ({mod})",
         "forget": "Forget them",
         "forgetHint": "Clear this Trader's memory of them, back to its starting attitude.",
         "emptyHeading": "No characters yet",

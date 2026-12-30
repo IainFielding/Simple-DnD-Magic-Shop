@@ -164,9 +164,14 @@ export async function inspectAsPlayer({ traderId }) {
  * @returns {Promise<{open: boolean, badge: string|null}>}
  */
 export async function openShopAsPlayer({ traderId }) {
-  const app = await game.modules.get(MODULE).api.openShop(traderId);
+  // Twice at once, as a double-clicked chat card does.
+  const { openShop } = game.modules.get(MODULE).api;
+  const [app, again] = await Promise.all([openShop(traderId), openShop(traderId)]);
   await new Promise(resolve => setTimeout(resolve, 300));
-  return { open: !!app?.rendered, badge: openStockBadge(app) };
+  return {
+    open: !!app?.rendered, badge: openStockBadge(app),
+    oneWindow: app === again && document.querySelectorAll(".sogrom-shop .shop-panel--stock").length === 1
+  };
 }
 
 /**

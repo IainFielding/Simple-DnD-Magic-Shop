@@ -232,6 +232,7 @@ async function crossClientChecks(gm, players) {
   // Trader's document change and asks the GM again, so this is the only place it can be proved.
   const opened = await player.inWorld("cross.mjs", "openShopAsPlayer", { traderId });
   if ( check("a player can open a shop window", opened.open, JSON.stringify(opened)) ) {
+    check("opening it twice at once makes one window", opened.oneWindow, JSON.stringify(opened));
     check("which shows the open stock count", opened.badge === "2", `badge=${opened.badge}`);
 
     await gm.inWorld("cross.mjs", "setOpenStock", { traderId, qty: 6 });

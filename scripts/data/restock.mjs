@@ -1,6 +1,6 @@
 import { clamp } from "../config.mjs";
 import { DAY_SECONDS, worldDay } from "./attitude.mjs";
-import { sanitizeLine } from "./stock.mjs";
+import { isBoughtIn, sanitizeLine } from "./stock.mjs";
 
 /**
  * Restocking: whether a Trader's shelves refill, and to what.
@@ -15,6 +15,22 @@ export const RESTOCK_MODES = ["manual", "time", "none"];
 /** The default: the GM refills when they say so, and not otherwise. */
 export function defaultRestock() {
   return { mode: "manual", days: 7, lastAt: 0 };
+}
+
+/**
+ * When a Trader's restock clock should read, given the mode it is moving to.
+ *
+ * Switching to `time` starts the clock now. Otherwise a Trader that had never restocked (or last
+ * did so by hand, long ago) counted from then, and refilled itself the next time the clock moved.
+ * @param {*} current      The stored config.
+ * @param {string} mode    The mode being set.
+ * @param {number} worldTime
+ * @returns {number}  The `lastAt` to store.
+ */
+export function restockClock(current, mode, worldTime) {
+  const config = sanitizeRestock(current);
+  if ( mode !== "time" || config.mode === "time" ) return config.lastAt;
+  return sanitizeRestock({ lastAt: worldTime }).lastAt;
 }
 
 /**
@@ -59,8 +75,8 @@ export function sanitizeRestock(raw) {
 export function dueForRestock(restock, worldTime) {
   const config = sanitizeRestock(restock);
   if ( config.mode !== "time" ) return false;
-  // A Trader created before its first restock has `lastAt: 0`, which on a world whose clock has
-  // never advanced is also "now" — so day 0 with lastAt 0 correctly reports not due.
+  // `lastAt` is stamped when a Trader is made and when it is switched to `time`, so 0 only means
+  // a world whose clock has never advanced — where day 0 with lastAt 0 correctly reports not due.
   return (worldDay(worldTime) - worldDay(config.lastAt)) >= config.days;
 }
 
@@ -82,7 +98,8 @@ export function daysUntilRestock(restock, worldTime) {
  *
  * **Refills up to `baseQty`, and never trims down to it.** A GM who hand-sets a line to 50
  * because the party emptied a caravan must not have it cut back to 10 by the next restock —
- * restocking is replenishment, not enforcement of a target. An unlimited line needs nothing.
+ * restocking is replenishment, not enforcement of a target. An unlimited line needs nothing,
+ * and nor does an empty one of something a character sold in: there was only ever that one.
  *
  * Returns only the lines that actually change, so the caller writes one update for a Trader
  * whose shelves are already full instead of rewriting every item.
@@ -100,6 +117,7 @@ export function restockPlan(entries, worldTime) {
     const current = Number(entry?.item?.system?.quantity);
     const from = Number.isFinite(current) && current > 0 ? Math.floor(current) : 0;
     if ( from >= line.baseQty ) continue;
+    if ( from === 0 && isBoughtIn(entry.item) ) continue;
     updates.push({ _id: entry.id, "system.quantity": line.baseQty });
     added.push({ itemId: entry.id, from, to: line.baseQty });
   }
